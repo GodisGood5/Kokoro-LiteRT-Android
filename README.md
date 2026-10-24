@@ -76,7 +76,7 @@ App-side, tensors are copied with one memcpy between direct ByteBuffers and the 
 tensor buffers (cpp/litert_buffers.cpp): the Kotlin TensorBuffer API only copies Java arrays,
 which cost more than the TPU itself for the ~4 MB row-block calls.
 
-Chunks are at most 256 frames (6.4 s of audio) on both decoders. The NPU stages have buckets
+Chunks are at most 256 frames (6.4 s of audio) on both decoders, ~98 phonemes: whole sentences where they fit, longer ones in near-equal parts split preferably after a comma or before a conjunction (`engine/Chunker.kt`). Each chunk comes with an utterance's silence at both ends, so at a split inside a sentence it is trimmed to a comma's pause, or a word gap without punctuation (`engine/ChunkBorders.kt`). The NPU stages have buckets
 32/64/96/128/256 frames (each bucket adds ~100 MB of compiled weights, hence no 192), compiled as
 one file per stage and bucket (`dec_<stage>_L<n>`): the Google Tensor dispatch library loads a
 compiled file's whole bytecode into DMA-BUF once per signature, so one five-bucket file per stage

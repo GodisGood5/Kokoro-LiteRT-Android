@@ -13,8 +13,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** One synthesized chunk: 24 kHz mono samples plus where each word starts (sample offsets). */
-class Chunk(val audio: FloatArray, val words: List<WordMark>, val stats: ChunkStats)
+/**
+ * One synthesized chunk: 24 kHz mono samples plus where each word starts (sample offsets);
+ * [endPunct] is the punctuation mark it ends with, if any.
+ */
+class Chunk(val audio: FloatArray, val words: List<WordMark>, val stats: ChunkStats, val endPunct: Char? = null)
 
 class WordMark(val sample: Int, val start: Int, val end: Int)
 
@@ -222,47 +225,20 @@ class KokoroEngine private constructor(private val context: Context) {
         val tokens = synchronized(lock) { g2pFor(british).phonemize(text).second }
         // ~2.5 frames per phoneme at speed 1: keep typical chunks within the largest bucket
         val limit = (maxFrames() / FRAMES_PER_PHONEME * speed.coerceIn(0.5f, 2f)).toInt()
-        for (chunk in chunkTokens(tokens, limit)) {
+        val chunks = Chunker.chunks(text, tokens, limit)
+        var first = true
+        var prevPunct: Char? = null
+        for ((i, chunk) in chunks.withIndex()) {
             if (cancel.get()) return
-            for (part in synthesizeChunk(chunk, voice, speed, cancel)) {
-                if (cancel.get() || !sink(part)) return
+            val parts = synthesizeChunk(chunk, voice, speed, cancel)
+            for ((j, part) in parts.withIndex()) {
+                // shorten the silence at splits to the pause the unsplit text would have
+                val out = ChunkBorders.trim(part, first, prevPunct, i == chunks.lastIndex && j == parts.lastIndex)
+                first = false
+                prevPunct = part.endPunct
+                if (cancel.get() || !sink(out)) return
             }
         }
-    }
-
-    private fun psOf(tks: List<G2PToken>) = tks.joinToString("") { it.phonemes + if (it.whitespace.isNotEmpty()) " " else "" }.trim()
-
-    /** KPipeline.en_tokenize with a phoneme budget of [limit] per chunk. */
-    private fun chunkTokens(tokens: List<G2PToken>, limit: Int): List<List<G2PToken>> {
-        val out = ArrayList<List<G2PToken>>()
-        var tks = ArrayList<G2PToken>()
-        var pcount = 0
-        for (t in tokens) {
-            var nextPs = t.phonemes + if (t.whitespace.isNotEmpty()) " " else ""
-            val nextPcount = pcount + nextPs.trimEnd().length
-            if (nextPcount > limit && tks.isNotEmpty()) {
-                val z = waterfallLast(tks, nextPcount, limit)
-                out.add(tks.subList(0, z).toList())
-                tks = ArrayList(tks.subList(z, tks.size))
-                pcount = psOf(tks).length
-                if (tks.isEmpty()) nextPs = nextPs.trimStart()
-            }
-            tks.add(t)
-            pcount += nextPs.length
-        }
-        if (tks.isNotEmpty()) out.add(tks)
-        return out.filter { psOf(it).isNotEmpty() }
-    }
-
-    private fun waterfallLast(tks: List<G2PToken>, nextCount: Int, limit: Int): Int {
-        for (w in listOf("!.?…", ":;", ",—")) {
-            var z = tks.indexOfLast { it.phonemes.length == 1 && it.phonemes[0] in w }
-            if (z < 0) continue
-            z += 1
-            if (z < tks.size && tks[z].phonemes in setOf(")", "”")) z += 1
-            if (nextCount - psOf(tks.subList(0, z)).length <= limit) return z
-        }
-        return tks.size
     }
 
     private fun synthesizeChunk(tks: List<G2PToken>, voice: String, speed: Float, cancel: AtomicBoolean): List<Chunk> {
@@ -308,7 +284,7 @@ class KokoroEngine private constructor(private val context: Context) {
                 val id = idAtChar[tokenStartChar[i]].coerceAtMost(durs.size - 2)
                 WordMark(cum[id + 1] * 600, tks[i].start, tks[i].end)
             }
-            listOf(Chunk(audio!!, marks, stats))
+            listOf(Chunk(audio!!, marks, stats, Chunker.endPunct(tks)))
         }
     }
 

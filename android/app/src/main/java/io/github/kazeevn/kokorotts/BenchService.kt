@@ -23,6 +23,7 @@ import kotlin.concurrent.thread
  *
  *   adb shell am start-foreground-service -n io.github.kazeevn.kokorotts/.BenchService \
  *       --es backend NPU --ei repeats 3 --ei settle_s 20 --es tag npu1 [--es mode idle --ei idle_s 60]
+ *   [--ez dump true] writes the warm pass to bench_<tag>.wav; [--es text "..."] replaces the corpus
  *   compare mode (NPU vs CPU decoder): --es mode compare [--ez check true] [--es text "..."]
  *
  * Phases are timestamped with CLOCK_BOOTTIME (= Perfetto's default trace clock) in
@@ -103,7 +104,7 @@ class BenchService : Service() {
                     if (backend == Backend.NPU) check(engine.prepareNpu()) { "NPU load failed: ${engine.npuState}" }
                     else engine.releaseNpu()
                     engine.warmUp(engine.isBritish(voice))
-                    val corpus = assets.open("bench_corpus.txt").bufferedReader().readText()
+                    val corpus = intent?.getStringExtra("text") ?: assets.open("bench_corpus.txt").bufferedReader().readText()
                     // one untimed pass so every bucket is touched (lazy allocations, caches)
                     val dump = java.io.ByteArrayOutputStream()
                     val tWarm = now()
