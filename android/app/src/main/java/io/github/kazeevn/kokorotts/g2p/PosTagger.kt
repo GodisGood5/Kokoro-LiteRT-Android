@@ -83,11 +83,13 @@ internal object PosTagger {
     private val PAST_HETERONYMS = setOf("read", "wound", "reread", "dove")
     /** Abbreviations whose trailing "." spaCy's tagger usually tags as part of the word. */
     private val ABBREVIATIONS = setOf(
-        "etc", "approx", "dept", "est", "fig", "figs", "vol", "vols", "ch", "pp", "cf", "al", "no", "nos",
+        "etc", "approx", "dept", "est", "fig", "figs", "vol", "vols", "ch", "pp", "cf", "al",
         "sr", "sra", "srta", "mme", "mlle", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept",
         "oct", "nov", "dec", "mon", "tue", "tues", "wed", "thu", "thurs", "fri", "sat", "sun", "ave", "blvd",
         "rd", "ln", "hwy", "ft", "lt", "col", "capt", "cmdr", "sgt", "cpl", "pvt", "gen", "esp", "incl",
     )
+    /** "No." is "number" only before one ("No. 5"); otherwise it is the word no ending a sentence. */
+    private val NUMBER_ABBREVIATIONS = setOf("no", "nos")
     private val NOT_RB_LY = setOf("family", "only", "early", "daily", "fly", "july", "italy", "reply", "supply", "ally", "rely", "apply", "belly", "bully", "jelly", "lily", "holy", "ugly", "silly", "lovely", "friendly", "likely", "lonely", "elderly", "jolly", "folly", "hilly", "curly", "burly", "comply", "sly", "assembly", "anomaly", "monopoly", "rally", "tally", "sally", "molly", "polly", "kelly", "emily", "billy", "willy")
 
     private val QUOTE_BRACKET_TAGS = setOf("``", "''", "-LRB-", "-RRB-")
@@ -197,9 +199,13 @@ internal object PosTagger {
             val lw = t.lowercase()
             sentStart[i] = atStart
             var p = punctTag(tokens, i)
-            if (p == "." && t == "." && i > 0 && tokens[i - 1].whitespace.isEmpty() &&
-                tokens[i - 1].text.lowercase() in ABBREVIATIONS &&
-                (i + 1 >= n || tokens[i + 1].text in setOf(",", ";", ":") || tokens[i + 1].text.firstOrNull()?.isLowerCase() == true)
+            val prevLw = if (i > 0) tokens[i - 1].text.lowercase() else ""
+            val nextText = if (i + 1 < n) tokens[i + 1].text else ""
+            if (p == "." && t == "." && i > 0 && tokens[i - 1].whitespace.isEmpty() && (
+                    prevLw in ABBREVIATIONS &&
+                        (i + 1 >= n || nextText in setOf(",", ";", ":") || nextText.firstOrNull()?.isLowerCase() == true) ||
+                        prevLw in NUMBER_ABBREVIATIONS && nextText.firstOrNull()?.isDigit() == true
+                    )
             ) {
                 p = tokens[i - 1].tag.ifEmpty { "NN" } // part of the abbreviation, not a sentence end
             }
