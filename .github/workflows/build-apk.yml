@@ -25,8 +25,8 @@ jobs:
           python-version: '3.12'
       - uses: astral-sh/setup-uv@v6
       - uses: android-actions/setup-android@v3
-      - name: Install Android tools
-        run: sdkmanager "platforms;android-37" "ndk;29.0.14206865" "cmake;3.31.6"
+        with:
+          packages: 'platform-tools platforms;android-37 ndk;29.0.14206865 cmake;3.31.6'
       - name: Install model conversion dependencies
         run: |
           uv venv --python 3.12 .venv-convert
