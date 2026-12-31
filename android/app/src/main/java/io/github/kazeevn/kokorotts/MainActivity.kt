@@ -38,19 +38,11 @@ class MainActivity : Activity() {
         engine = KokoroEngine.get(this)
         Settings.apply(this, engine)
         val pad = (16 * resources.displayMetrics.density).toInt()
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
-
-        root.addView(TextView(this).apply { text = "Default voice" })
-        val voices = engine.voices
-        root.addView(Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, voices.map(::label))
-            setSelection(voices.indexOf(Settings.defaultVoice(this@MainActivity)).coerceAtLeast(0))
-            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) =
-                    Settings.setDefaultVoice(this@MainActivity, voices[pos])
-                override fun onNothingSelected(p: AdapterView<*>?) {}
-            }
-        })
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+            isFocusableInTouchMode = true
+        }
 
         root.addView(TextView(this).apply { text = "\nNeural decoder runs on" })
         root.addView(RadioGroup(this).apply {
@@ -65,6 +57,18 @@ class MainActivity : Activity() {
                     refresh()
                 }
             })
+        })
+
+        root.addView(TextView(this).apply { text = "\nDefault voice" })
+        val voices = engine.voices
+        root.addView(Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, voices.map(::label))
+            setSelection(voices.indexOf(Settings.defaultVoice(this@MainActivity)).coerceAtLeast(0))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) =
+                    Settings.setDefaultVoice(this@MainActivity, voices[pos])
+                override fun onNothingSelected(p: AdapterView<*>?) {}
+            }
         })
 
         val speedLabel = TextView(this)
@@ -104,6 +108,7 @@ class MainActivity : Activity() {
         status = TextView(this).apply { setTextIsSelectable(true) }
         root.addView(status)
         setContentView(ScrollView(this).apply { addView(root) })
+        root.requestFocus()
         refresh()
     }
 
