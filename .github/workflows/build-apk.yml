@@ -1,0 +1,50 @@
+name: Build APK
+
+on:
+  push:
+    branches: [copilot/build-apk]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+      - uses: android-actions/setup-android@v3
+      - name: Install Android tools
+        run: sdkmanager "platforms;android-37" "ndk;29.0.14206865" "cmake;3.31.6"
+      - name: Install model conversion dependencies
+        run: |
+          uv venv --python 3.12 .venv-convert
+          VIRTUAL_ENV=.venv-convert uv pip install --index-strategy unsafe-best-match \
+            --extra-index-url https://download.pytorch.org/whl/cpu -r convert/requirements.txt
+      - name: Download Kokoro weights and voices
+        run: |
+          .venv-convert/bin/python -c 'from huggingface_hub import snapshot_download; snapshot_download("hexgrad/Kokoro-82M", allow_patterns=["config.json", "kokoro-v1_0.pth", "voices/*.pt"], local_dir="work/hf")'
+      - name: Export models and lexicon
+        run: |
+          .venv-convert/bin/python convert/export_all.py
+          .venv-convert/bin/python convert/build_lexicon.py
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kokoro-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
