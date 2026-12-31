@@ -44,7 +44,7 @@ class MainActivity : Activity() {
             isFocusableInTouchMode = true
         }
 
-        root.addView(TextView(this).apply { text = "\nNeural decoder runs on" })
+        root.addView(TextView(this).apply { text = "Neural decoder runs on" })
         root.addView(RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
             for (b in Backend.entries) addView(RadioButton(this@MainActivity).apply {
@@ -59,7 +59,7 @@ class MainActivity : Activity() {
             })
         })
 
-        root.addView(TextView(this).apply { text = "\nDefault voice" })
+        root.addView(TextView(this).apply { text = "Default voice" })
         val voices = engine.voices
         root.addView(Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, voices.map(::label))
@@ -71,11 +71,12 @@ class MainActivity : Activity() {
             }
         })
 
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val speedLabel = TextView(this)
         fun showSpeed() { speedLabel.text = "\nExtra speed: %.2fx".format(Settings.speedScale(this)) }
         showSpeed()
-        root.addView(speedLabel)
-        root.addView(SeekBar(this).apply {
+        content.addView(speedLabel)
+        content.addView(SeekBar(this).apply {
             max = 30 // 0.5x .. 2.0x in 0.05 steps
             progress = ((Settings.speedScale(this@MainActivity) - 0.5f) / 0.05f).toInt()
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -92,22 +93,24 @@ class MainActivity : Activity() {
                 "This build runs it on the phone, with the vocoder on the Tensor G3's edge TPU.")
             minLines = 3
         }
-        root.addView(input)
-        root.addView(Button(this).apply {
+        content.addView(input)
+        content.addView(Button(this).apply {
             text = "Speak"
             setOnClickListener { speak(input.text.toString()) }
         })
-        root.addView(Button(this).apply {
+        content.addView(Button(this).apply {
             text = "Stop"
             setOnClickListener { cancel.set(true) }
         })
-        root.addView(Button(this).apply {
+        content.addView(Button(this).apply {
             text = "System text-to-speech settings"
             setOnClickListener { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
         })
         status = TextView(this).apply { setTextIsSelectable(true) }
-        root.addView(status)
-        setContentView(ScrollView(this).apply { addView(root) })
+        content.addView(status)
+        root.addView(ScrollView(this).apply { addView(content) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(root)
         root.requestFocus()
         refresh()
     }
